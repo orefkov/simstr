@@ -1,5 +1,5 @@
 ﻿/*
-* ver. 2.1.3
+* ver. 2.1.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Классы для работы со строками
 * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -425,9 +425,9 @@ public:
      */
     template<typename R = str_piece>
     constexpr R trimmed_prefix_iu(str_piece prefix, size_t max_count = 0) const {
-        str_piece res = *this;
+        str_piece res = d();
         while(res.starts_with_iu(prefix)) {
-            res = res(prefix.length());
+            res = res.tail(prefix.length());
             if (--max_count == 0) {
                 break;
             }
@@ -448,9 +448,9 @@ public:
      */
     template<typename R = str_piece>
     constexpr R trimmed_suffix_iu(str_piece suffix) const {
-        str_piece res = *this;
+        str_piece res = d();
         while(res.ends_with_iu(suffix)) {
-            res = res(0, -suffix.length());
+            res = res.slice(0, from_end(suffix.length()));
         }
         return res;
     }
@@ -797,6 +797,33 @@ protected:
 };
 
 /*!
+ * @ru @brief Класс - источник строкового выражения для utf конвертации в другую кодировку.
+ * @tparam From - тип символов, выводится автоматически из конструктора.
+ * @details В зависимости от типа символов строкового выражения, в котором применяется, производит
+ * конвертацию в этот тип.
+ * @en @brief Class - source of a string expression for UTF conversion to another encoding.
+ * @tparam From - character type, automatically deduced from the constructor.
+ * @details Depending on the character type of the string expression in which it is applied, performs conversion
+ *  to that type.
+ * @ru Пример: @en Example: @~
+ *  ```cpp
+ *    // Convert to UTF-8
+ *    stringa test_to_utf1 = "test"_ss + to_utf(L"Test") + to_utf(U"Привет") + to_utf(L"Мир"s);
+ *    // Convert to UTF-16
+ *    stringu test_to_utf2 = u"test"_ss + to_utf(L"Test") + to_utf(U"Привет") + to_utf(L"Мир"s);
+ *  ```
+ */
+template<is_one_of_char_v From>
+struct to_utf {
+    simple_str<From> from_;
+    template<StrSource S>
+    to_utf(S&& from) : from_(std::forward<S>(from)){};
+};
+
+template<StrSource S>
+to_utf(S&&) -> to_utf<symb_type_from_src_t<S>>;
+
+/*!
  * @ru @brief Строковое выражение для конвертации строк в разные виды UTF.
  * @tparam From - Тип какой строки конвертируем.
  * @tparam To - В какого типа строку конвертируем.
@@ -815,12 +842,19 @@ struct expr_utf : expr_to_std_string<expr_utf<From, To>> {
 
     constexpr expr_utf(simple_str<From> source) : source_(source){}
 
+    constexpr expr_utf(const to_utf<From>& source) : source_(source.from_){}
+
     size_t length() const noexcept {
         return worker::need_len((const from_t*)source_.symbols(), source_.length());
     }
     To* place(To* ptr) const noexcept {
         return ptr + worker::convert((const from_t*)source_.symbols(), source_.length(), (to_t*)ptr);
     }
+};
+
+template<typename K, is_one_of_char_v From>
+struct convert_to_strexpr<K, to_utf<From>> {
+    using type = expr_utf<From, K>;
 };
 
 /*!

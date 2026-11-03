@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.1.3
+ * ver. 2.1.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -3678,6 +3678,69 @@ public:
         } else {
             return slice(count, to_end);
         }
+    }
+    /*!
+     * @ru @brief Разделяет строку на две части по заданному разделителю.
+     * @tparam R - тип возвращаемых строк, по умолчанию str_piece.
+     * @tparam E - тип разделителя, выводится из параметра
+     * @param delimeter - разделитель, поисковая граница, как в методе slice.
+     * @return tuple, где первый элемент - часть исходного текста, полученная как prefix(delimeter),
+     *  второй элемент - оставшаяся после разделителя часть строки, третий элемент - найденная позиция начала разделителя.
+     * @details В случае, если разделитель не найден, результат зависит от типа поисковой границы - если он "or empty",
+     *  первый элемент будет пустой, а второй - вся строка. Если он "or all" - первый элемент будет вся строка,
+     *  а второй - пустой. Отличить это от ситуации, когда разделитель находится ровно на границе, делая одну из строк пустой,
+     *  можно по третьему элементу возвращаемого значения, он будет str::npos, если разделитель не найден, и не str::npos,
+     *  если разделитель найден.
+     * @en @brief Splits a string into two parts by the given delimiter.
+     * @tparam R - the type of the returned strings, defaults to str_piece.
+     * @tparam E - the delimiter type, deduced from the parameter.
+     * @param delimeter - the delimiter, a search bound, as in the slice method.
+     * @return a tuple where the first element is the part of the original text obtained as
+     *  prefix(delimeter), the second element is the part of the string remaining after the
+     *  delimiter, and the third element is the found starting position of the delimiter.
+     * @details If the delimiter is not found, the result depends on the search-bound type: if it is
+     *  "or empty", the first element will be empty and the second will be the whole string; if it is
+     *  "or all", the first element will be the whole string and the second will be empty. This can be
+     *  distinguished from the situation where the delimiter lies exactly on a boundary, making one of
+     *  the strings empty, by the third returned element: it is str::npos when the delimiter is not
+     *  found, and not str::npos when the delimiter is found.
+     */
+    template<typename R = str_piece, typename E>
+    requires is_slice_find<E, K>
+    constexpr std::tuple<R, R, size_t> before_and_after(E delimeter) const noexcept {
+        size_t idxEnd = 0, len = _len(), found = str::npos;
+        size_t offset = std::min(E::find_reverse ? len - delimeter.offset_ : delimeter.offset_, len), skip = delimeter.skip_;
+        for (;;) {
+            size_t find = delimeter.find(d(), offset);
+            if (find == str::npos) {
+                if constexpr (E::all_at_fail) {
+                    idxEnd = len;
+                } else {
+                    idxEnd = 0;
+                }
+                break;
+            }
+            if (!skip--) {
+                idxEnd = found = find;
+                if constexpr (E::to_end_of_pattern) {
+                    idxEnd += delimeter.pattern_.length();
+                }
+                break;
+            }
+            offset = find;
+            if constexpr (!E::find_reverse) {
+                offset += delimeter.pattern_.length();
+            }
+        }
+
+        auto before = str_piece(_str(), idxEnd);
+
+        if constexpr (!E::to_end_of_pattern) {
+            if (found != str::npos) {
+                idxEnd += delimeter.pattern_.length();
+            }
+        }
+        return { before, str_piece{_str() + idxEnd, len - idxEnd}, found };
     }
     /*!
      * @ru @brief Получить часть строки как "кусок строки".

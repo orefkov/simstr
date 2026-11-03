@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.1.3
+ * ver. 2.1.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -493,6 +493,37 @@ TEST(SimStr, SliceFind) {
 
     EXPECT_EQ(test.prefix("ou"_eoa), "-abc -abcFou");
     EXPECT_EQ(test.prefix(begin_or_all{"-ab", 0, 1}), "-abc ");
+}
+
+TEST(SimStr, BeforeAfter) {
+    {
+        auto [before, after, f] = "value=text"_ss.before_and_after("="_boe);
+        EXPECT_TRUE(before == "value" && after == "text" && f != str::npos);
+    }
+    {
+        auto [before, after, f] = "value=text"_ss.before_and_after("="_eoe);
+        EXPECT_TRUE(before == "value=" && after == "text" && f != str::npos);
+    }
+    {
+        auto [before, after, f] = "=text"_ss.before_and_after("="_boe);
+        EXPECT_TRUE(before == "" && after == "text" && f != str::npos);
+    }
+    {
+        auto [before, after, f] = "value="_ss.before_and_after("="_boe);
+        EXPECT_TRUE(before == "value" && after == "" && f != str::npos);
+    }
+    {
+        auto [before, after, f] = "value text1 text2 text3"_ss.before_and_after(" "_bloe);
+        EXPECT_TRUE(before == "value text1 text2" && after == "text3" && f != str::npos);
+    }
+    {
+        auto [before, after, f] = "value text"_ss.before_and_after("="_boe);
+        EXPECT_TRUE(before == "" && after == "value text" && f == str::npos);
+    }
+    {
+        auto [before, after, f] = "value text"_ss.before_and_after("="_boa);
+        EXPECT_TRUE(before == "value text" && after == "" && f == str::npos);
+    }
 }
 
 } // namespace simstr::tests

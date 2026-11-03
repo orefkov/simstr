@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.1.3
+ * ver. 2.1.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -2267,6 +2267,13 @@ TEST(SimStr, FindIa) {
     EXPECT_EQ(u"asdEd-Hello World!-"_ss.find_ia_lower(u"-hello w"), 5);
     EXPECT_EQ(u"asdEd-Hello W"_ss.find_ia_lower(u"-hello w"), 5);
     EXPECT_EQ(u"asdEd-Hello World!"_ss.find_ia_lower(u"hello w", 7), -1);
+}
+
+TEST(SimStr, ToUtfExpr) {
+    stringa test_to_utf1 = "test"_ss + to_utf(L"Test") + to_utf(U"Привет") + to_utf(L"Мир"s);
+    EXPECT_EQ(test_to_utf1, "testTestПриветМир");
+    stringu test_to_utf2 = u"test"_ss + to_utf(L"Test") + to_utf(U"Привет") + to_utf(L"Мир"s);
+    EXPECT_EQ(test_to_utf2, u"testTestПриветМир");
 }
 
 } // namespace simstr::tests

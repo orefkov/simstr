@@ -1,6 +1,6 @@
 ﻿/*
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
- * ver. 2.1.3
+ * ver. 2.1.4
  */
 
 #pragma once
