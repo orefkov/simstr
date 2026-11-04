@@ -406,7 +406,7 @@ extern "C" u16 simpleUnicodeFold(u16 c)
 {
     u16 index   = unicode_fold_indexes[(c) >> UNICODE_FOLD_BLOCK_SHIFT];
     u8 position = (c)&UNICODE_FOLD_BLOCK_MASK;
-    u16(p)      = (unicode_fold_data_table[index][unicode_fold_positions[index][position]]);
+    u16 p       = unicode_fold_data_table[index][unicode_fold_positions[index][position]];
     int l       = unicode_fold_positions[index][position + 1] - unicode_fold_positions[index][position];
 
     return ((l == 1) && ((p) == 0xFFFF)) ? c : p;
@@ -771,7 +771,7 @@ extern "C" u16 simpleUnicodeLower(u16 c)
 {
     u16 index   = unicode_lower_indexes[(c) >> UNICODE_LOWER_BLOCK_SHIFT];
     u8 position = (c)&UNICODE_LOWER_BLOCK_MASK;
-    u16(p)      = (unicode_lower_data_table[index][unicode_lower_positions[index][position]]);
+    u16 p       = unicode_lower_data_table[index][unicode_lower_positions[index][position]];
     int l       = unicode_lower_positions[index][position + 1] - unicode_lower_positions[index][position];
 
     return ((l == 1) && ((p) == 0xFFFF)) ? c : p;
@@ -1231,7 +1231,7 @@ extern "C" u16 simpleUnicodeUpper(u16 c)
 {
     u16 index   = unicode_upper_indexes[(c) >> UNICODE_UPPER_BLOCK_SHIFT];
     u8 position = (c)&UNICODE_UPPER_BLOCK_MASK;
-    u16(p)      = (unicode_upper_data_table[index][unicode_upper_positions[index][position]]);
+    u16 p       = unicode_upper_data_table[index][unicode_upper_positions[index][position]];
     int l       = unicode_upper_positions[index][position + 1] - unicode_upper_positions[index][position];
 
     return ((l == 1) && ((p) == 0xFFFF)) ? c : p;
@@ -1691,7 +1691,7 @@ extern "C" u16 simpleUnicodeTitle(u16 c)
 {
     u16 index   = unicode_title_indexes[(c) >> UNICODE_TITLE_BLOCK_SHIFT];
     u8 position = (c)&UNICODE_TITLE_BLOCK_MASK;
-    u16(p)      = (unicode_title_data_table[index][unicode_title_positions[index][position]]);
+    u16 p       = unicode_title_data_table[index][unicode_title_positions[index][position]];
     int l       = unicode_title_positions[index][position + 1] - unicode_title_positions[index][position];
 
     return ((l == 1) && ((p) == 0xFFFF)) ? c : p;
@@ -3000,7 +3000,7 @@ extern "C" u16 simpleUnicodeUnacc(u16 c, u16 **p, int *l)
     if (c < 0x80) {
         if (l) {
             *l = 1;
-            *p = &c;
+            *p = nullptr;
         }
         return c;
     } else {
