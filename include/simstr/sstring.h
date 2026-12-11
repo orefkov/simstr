@@ -1,5 +1,5 @@
 ﻿/*
-* ver. 2.1.4
+* ver. 2.2.0
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Классы для работы со строками
 * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -1186,15 +1186,10 @@ protected:
 public:
 
     inline static constexpr bool is_str_storable = true;
-    /*!
-     * @ru @brief Оператор преобразования в нуль-терминированную C-строку.
-     * @return const K* - указатель на начало строки.
-     * @en @brief Conversion operator to a null-terminated C string.
-     * @return const K* - pointer to the beginning of the string.
-     */
-    constexpr operator const K*() const noexcept {
-        return d().symbols();
-    }
+    // Оператор неявного преобразования в const K* (C-строку) удалён: корректной он был только для
+    // null-терминированных строк (гарантию нуля даёт примес null_terminated, см. strexpr.h), а его
+    // перенос в null_terminated создавал неоднозначность с operator std::basic_string при
+    // присваивании std::string объектов simple_str_nt/str_src_nt. Используйте явный вызов c_str().
     /*!
      * @ru @brief Получить simple_str_nt, начиная с заданного символа.
      * @param from - позиция начального символа, по умолчанию 0.

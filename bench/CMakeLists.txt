@@ -22,7 +22,7 @@ FetchContent_MakeAvailable(fmt)
 FetchContent_Declare(
     stringzilla
     GIT_REPOSITORY https://github.com/ashvardanian/StringZilla.git
-    GIT_TAG main  # or specify a version tag
+    GIT_TAG v5.3.2  # pinned: master (a6f4b593) требует CMake >= 4.3; v5.3.2 совместим с CMake >= 3.21
 )
 FetchContent_MakeAvailable(stringzilla)
 
