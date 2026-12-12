@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.0
+ * ver. 2.2.1
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com

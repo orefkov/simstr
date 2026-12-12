@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.0
+ * ver. 2.2.1
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -33,15 +33,23 @@
 #endif
 
 #ifdef _MSC_VER
-/* MSVC иногда не может сделать "text"_ss consteval, выдает ошибку C7595.
-Находил подобное https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
-Пишут, что баг исправлен, но видимо не до конца.
-Без этого в тестах в двух местах не понимает "text"_ss, хотя в других местах - нормально работает*/
-/* MSVC sometimes fails to do "text"_ss consteval and gives error C7595.
-Found something like this https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
-They write that the bug has been fixed, but apparently not completely.
-Without this, in tests in two places it does not understand “text”_ss, although in other places it works fine */
-#define SS_CONSTEVAL constexpr
+/* MSVC до версии 14.44 (_MSC_VER < 1944) не умеет вызывать consteval-функцию
+(в т.ч. user-defined literal вроде "text"_ss / "text"_h) из constexpr-контекста
+и выдает ошибку C7595 "call to immediate function is not a constant expression".
+Подобное описано https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
+Проверено эмпирически: воспроизводится на 14.32 (_MSC_VER 1932), отсутствует на 14.44 (_MSC_VER 1944).
+Поэтому для MSVC < 14.44 понижаем до constexpr (workaround), на 14.44+ оставляем строгий consteval. */
+/* MSVC before 14.44 (_MSC_VER < 1944) cannot call a consteval function
+(incl. a user-defined literal such as "text"_ss / "text"_h) from a constexpr context
+and reports C7595 "call to immediate function is not a constant expression".
+See https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
+Verified empirically: reproduces on 14.32 (_MSC_VER 1932), gone on 14.44 (_MSC_VER 1944).
+So for MSVC < 14.44 we downgrade to constexpr (workaround); on 14.44+ we keep strict consteval. */
+#  if _MSC_VER < 1944
+#    define SS_CONSTEVAL constexpr
+#  else
+#    define SS_CONSTEVAL consteval
+#  endif
 #else
 #define SS_CONSTEVAL consteval
 #endif

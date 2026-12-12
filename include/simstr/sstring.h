@@ -1,5 +1,5 @@
 ﻿/*
-* ver. 2.2.0
+* ver. 2.2.1
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Классы для работы со строками
 * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -4125,12 +4125,12 @@ inline constexpr size_t fnv_hash_ia(T&& value) {
 };
 
 template<typename K>
-inline consteval size_t fnv_hash_compile(const K* ptr, size_t l) {
+inline SS_CONSTEVAL size_t fnv_hash_compile(const K* ptr, size_t l) {
     return fnv_hash(ptr, l);
 };
 
 template<typename K>
-inline consteval size_t fnv_hash_ia_compile(const K* ptr, size_t l) {
+inline SS_CONSTEVAL size_t fnv_hash_ia_compile(const K* ptr, size_t l) {
     return fnv_hash_ia(ptr, l);
 };
 
@@ -5053,7 +5053,7 @@ template<typename K> using HashKeyIU = StoreType<K, str_eqliu>;
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKey<u8s> operator""_h(const u8s* ptr, size_t l) {
+SS_CONSTEVAL HashKey<u8s> operator""_h(const u8s* ptr, size_t l) {
     return HashKey<u8s>{{ptr, l}, fnv_hash_compile(ptr, l)};
 }
 
@@ -5067,7 +5067,7 @@ consteval HashKey<u8s> operator""_h(const u8s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKeyIA<u8s> operator""_ia(const u8s* ptr, size_t l) {
+SS_CONSTEVAL HashKeyIA<u8s> operator""_ia(const u8s* ptr, size_t l) {
     return HashKeyIA<u8s>{{ptr, l}, fnv_hash_ia_compile(ptr, l)};
 }
 
@@ -5095,7 +5095,7 @@ inline HashKeyIU<u8s> operator""_iu(const u8s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKey<ubs> operator""_h(const ubs* ptr, size_t l) {
+SS_CONSTEVAL HashKey<ubs> operator""_h(const ubs* ptr, size_t l) {
     return HashKey<ubs>{{ptr, l}, fnv_hash_compile(ptr, l)};
 }
 
@@ -5109,7 +5109,7 @@ consteval HashKey<ubs> operator""_h(const ubs* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKeyIA<ubs> operator""_ia(const ubs* ptr, size_t l) {
+SS_CONSTEVAL HashKeyIA<ubs> operator""_ia(const ubs* ptr, size_t l) {
     return HashKeyIA<ubs>{{ptr, l}, fnv_hash_ia_compile(ptr, l)};
 }
 
@@ -5137,7 +5137,7 @@ inline HashKeyIU<ubs> operator""_iu(const ubs* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKey<u16s> operator""_h(const u16s* ptr, size_t l) {
+SS_CONSTEVAL HashKey<u16s> operator""_h(const u16s* ptr, size_t l) {
     return HashKey<u16s>{{ptr, l}, fnv_hash_compile(ptr, l)};
 }
 
@@ -5151,7 +5151,7 @@ consteval HashKey<u16s> operator""_h(const u16s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKeyIA<u16s> operator""_ia(const u16s* ptr, size_t l) {
+SS_CONSTEVAL HashKeyIA<u16s> operator""_ia(const u16s* ptr, size_t l) {
     return HashKeyIA<u16s>{{ptr, l}, fnv_hash_ia_compile(ptr, l)};
 }
 
@@ -5179,7 +5179,7 @@ inline HashKeyIU<u16s> operator""_iu(const u16s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKey<u32s> operator""_h(const u32s* ptr, size_t l) {
+SS_CONSTEVAL HashKey<u32s> operator""_h(const u32s* ptr, size_t l) {
     return HashKey<u32s>{{ptr, l}, fnv_hash_compile(ptr, l)};
 }
 
@@ -5193,7 +5193,7 @@ consteval HashKey<u32s> operator""_h(const u32s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKeyIA<u32s> operator""_ia(const u32s* ptr, size_t l) {
+SS_CONSTEVAL HashKeyIA<u32s> operator""_ia(const u32s* ptr, size_t l) {
     return HashKeyIA<u32s>{{ptr, l}, fnv_hash_ia_compile(ptr, l)};
 }
 
@@ -5221,7 +5221,7 @@ inline HashKeyIU<u32s> operator""_iu(const u32s* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKey<uws> operator""_h(const uws* ptr, size_t l) {
+SS_CONSTEVAL HashKey<uws> operator""_h(const uws* ptr, size_t l) {
     return HashKey<uws>{{ptr, l}, fnv_hash_compile(ptr, l)};
 }
 
@@ -5235,7 +5235,7 @@ consteval HashKey<uws> operator""_h(const uws* ptr, size_t l) {
  * @param l - string length.
  * @return StoreType.
  */
-consteval HashKeyIA<uws> operator""_ia(const uws* ptr, size_t l) {
+SS_CONSTEVAL HashKeyIA<uws> operator""_ia(const uws* ptr, size_t l) {
     return HashKeyIA<uws>{{ptr, l}, fnv_hash_ia_compile(ptr, l)};
 }
 
