@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.1
+ * ver. 2.2.2
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
