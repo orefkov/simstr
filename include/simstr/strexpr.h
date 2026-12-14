@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.2
+ * ver. 2.2.3
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -37,15 +37,17 @@
 (в т.ч. user-defined literal вроде "text"_ss / "text"_h) из constexpr-контекста
 и выдает ошибку C7595 "call to immediate function is not a constant expression".
 Подобное описано https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
-Проверено эмпирически: воспроизводится на 14.32 (_MSC_VER 1932), отсутствует на 14.44 (_MSC_VER 1944).
-Поэтому для MSVC < 14.44 понижаем до constexpr (workaround), на 14.44+ оставляем строгий consteval. */
+Проверено эмпирически: воспроизводится на 14.32 (_MSC_VER 1932); на ранних сборках 14.44 (_MSC_VER 1944) отсутствовал,
+но снова воспроизводится на 14.44.35213 (VS 17.14.37216.2, дек. 2026) - например, в test_str.cpp.
+Поэтому для MSVC < 14.45 понижаем до constexpr (workaround), начиная с 14.45 оставляем строгий consteval. */
 /* MSVC before 14.44 (_MSC_VER < 1944) cannot call a consteval function
 (incl. a user-defined literal such as "text"_ss / "text"_h) from a constexpr context
 and reports C7595 "call to immediate function is not a constant expression".
 See https://developercommunity.visualstudio.com/t/User-defined-literals-not-constant-expre/10108165
-Verified empirically: reproduces on 14.32 (_MSC_VER 1932), gone on 14.44 (_MSC_VER 1944).
-So for MSVC < 14.44 we downgrade to constexpr (workaround); on 14.44+ we keep strict consteval. */
-#  if _MSC_VER < 1944
+Verified empirically: reproduces on 14.32 (_MSC_VER 1932); was gone on early 14.44 (_MSC_VER 1944) builds,
+but reproduces again on 14.44.35213 (VS 17.14.37216.2, Dec 2026) - e.g. in test_str.cpp.
+So for MSVC < 14.45 we downgrade to constexpr (workaround); from 14.45 on we keep strict consteval. */
+#  if _MSC_VER < 1945
 #    define SS_CONSTEVAL constexpr
 #  else
 #    define SS_CONSTEVAL consteval
@@ -441,6 +443,13 @@ using symb_type_from_src_t = symb_type_from_src<T>::type;
  *
  *  Помните: строковое выражение - это не строка, это только "инструкция", как собрать строку.
  *
+ *  Важно: строковое выражение - это временный объект, предназначенный только для немедленной материализации.
+ *  Его нельзя сохранять в переменную и переиспользовать: объект выражения должен быть использован ровно один раз,
+ *  методы `length()` и `place()` вызываются для него ровно один раз. Многие типы выражений (e_repl, e_num, e_hex,
+ *  e_repl_symbols, ...) кэшируют промежуточные результаты внутри `length()`, и повторная материализация того же
+ *  объекта даст неверный результат. Если результат нужен несколько раз - материализуйте его в строку один раз,
+ *  а дальше используйте строку.
+ *
  * @en @defgroup StrExprs String Expressions
  * @brief Description of String Expressions
  * @details All owning string types can be initialized using "string expressions"
@@ -502,6 +511,13 @@ using symb_type_from_src_t = symb_type_from_src<T>::type;
  * That is, you can combine `char` and `char8_t`, and under Linux `wchar_t` and `char32_t`, under Windows `wchar_t` and `char16_t`.
  *
  * Remember: a string expression is not a string, it is only an "instruction" on how to assemble the string.
+ *
+ *  Important: a string expression is a temporary object intended for immediate materialization only.
+ *  It must not be stored in a variable or reused: an expression object must be used exactly once,
+ *  its `length()` and `place()` methods are called exactly once. Many expression types (e_repl, e_num, e_hex,
+ *  e_repl_symbols, ...) cache intermediate results inside `length()`, and materializing the same object twice
+ *  will produce a wrong result. If the result is needed more than once, materialize it into a string once,
+ *  and use the string afterwards.
  */
 
 /*!
@@ -2757,32 +2773,38 @@ struct expr_join : expr_to_std_string<expr_join<K, T, I, tail, skip_empty>> {
 
     constexpr size_t length() const noexcept {
         size_t l = 0;
+        size_t i = 0; // count of participated elements
         for (const auto& t: s) {
             size_t len = t.length();
             if (len > 0 || !skip_empty) {
-                if (I > 0 && l > 0) {
+                if (I > 0 && i > 0) {
                     l += I;
                 }
                 l += len;
+                ++i;
             }
         }
-        return l + (tail && I > 0 && (l > 0 || (!skip_empty && std::size(s) > 0))? I : 0);
+        return l + (tail && I > 0 && i > 0 ? I : 0);
     }
     constexpr K* place(K* ptr) const noexcept {
         if (s.empty()) {
             return ptr;
         }
         K* write = ptr;
+        size_t i = 0; // count of participated elements
         for (const auto& t: s) {
             size_t copyLen = t.length();
-            if ((copyLen > 0 || !skip_empty) && I > 0 && write != ptr) {
-                ch_traits<K>::copy(write, delim, I);
-                write += I;
+            if (copyLen > 0 || !skip_empty) {
+                if (I > 0 && i > 0) {
+                    ch_traits<K>::copy(write, delim, I);
+                    write += I;
+                }
+                ch_traits<K>::copy(write, t.data(), copyLen);
+                write += copyLen;
+                ++i;
             }
-            ch_traits<K>::copy(write, t.data(), copyLen);
-            write += copyLen;
         }
-        if (tail && I > 0 && (write != ptr || (!skip_empty && std::size(s) > 0))) {
+        if (tail && I > 0 && i > 0) {
             ch_traits<K>::copy(write, delim, I);
             write += I;
         }
@@ -2960,6 +2982,9 @@ struct int_convert { // NOLINT
         unsigned maxDigits = max_overflow_digits<u_type, Base>;
         IntConvertResult error = IntConvertResult::NotNumber;
         const K* from = current;
+        if (current == end) {
+            return {0, IntConvertResult::NotNumber, size_t(current - start)};
+        }
 
         bool no_need_check_o_f = !CheckOverflow || end - current <= maxDigits;
 
@@ -2996,7 +3021,7 @@ struct int_convert { // NOLINT
                     if (__builtin_mul_overflow(number, Base, &number) ||
                         __builtin_add_overflow(number, digit, &number)) {
                     #else
-                    if (number < maxMult || (number == maxMult && number < maxAdd)) {
+                    if (number < maxMult || (number == maxMult && digit <= maxAdd)) {
                         number = number * Base + digit;
                     } else {
                     #endif
@@ -5824,7 +5849,7 @@ using stru = str_src_nt<u16s>;
 using struu = str_src_nt<u32s>;
 
 template<typename K>
-consteval simple_str_nt<K> select_str(simple_str_nt<u8s> s8, simple_str_nt<ubs> sb, simple_str_nt<uws> sw, simple_str_nt<u16s> s16, simple_str_nt<u32s> s32) {
+constexpr simple_str_nt<K> select_str(simple_str_nt<u8s> s8, simple_str_nt<ubs> sb, simple_str_nt<uws> sw, simple_str_nt<u16s> s16, simple_str_nt<u32s> s32) {
     if constexpr (std::is_same_v<K, u8s>)
         return s8;
     if constexpr (std::is_same_v<K, ubs>)

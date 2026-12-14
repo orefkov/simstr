@@ -8,3 +8,4 @@ out/
 .vscode/
 CMakeUserPresets.json
 ai/
+AGENTS.md

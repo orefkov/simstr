@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.2
+ * ver. 2.2.3
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Реализация строковых функций
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -58,7 +58,7 @@ u32s readUtf8Symbol(const uu8s*& ptr, const uu8s* end) {
 
 void writeUtf8Symbol(uu8s*& write, u32s us) {
     using u8 = uu8s;
-    if (us <= 0x80)
+    if (us < 0x80)
         *write++ = (u8)us;
     else if (us < 0x00800) {
         *write++ = 0xC0 + (u8)((us >> 6) & 0x1F);
@@ -99,7 +99,7 @@ void writeUtf16Symbol(u16s*& ptr, u32s s) {
 }
 
 size_t utf8len(u32s us) {
-    if (us <= 0x80)
+    if (us < 0x80)
         return 1;
     else if (us < 0x00800)
         return 2;
@@ -516,9 +516,9 @@ SIMSTR_API int unicode_traits<u32s>::compareiu(const u32s* text1, size_t len1, c
             return 1;
         else if (s1 < s2)
             return -1;
-        else if (text1 > ptr1End)
+        else if (text1 >= ptr1End)
             return text2 >= ptr2End ? 0 : -1;
-        else if (text2 > ptr2End)
+        else if (text2 >= ptr2End)
             return 1;
     }
 }

@@ -195,7 +195,7 @@ static unsigned short unicode_fold_data4[]  = {0x0101, 0xFFFF, 0x0103, 0xFFFF, 0
                                                0xFFFF, 0x010D, 0xFFFF, 0x010F, 0xFFFF, 0x0111, 0xFFFF, 0x0113, 0xFFFF, 0x0115, 0xFFFF,
                                                0x0117, 0xFFFF, 0x0119, 0xFFFF, 0x011B, 0xFFFF, 0x011D, 0xFFFF, 0x011F, 0xFFFF};
 static unsigned short unicode_fold_data5[]  = {0x0121, 0xFFFF, 0x0123, 0xFFFF, 0x0125, 0xFFFF, 0x0127, 0xFFFF, 0x0129, 0xFFFF, 0x012B,
-                                               0xFFFF, 0x012D, 0xFFFF, 0x012F, 0xFFFF, 0xFFFF, 0xFFFF, 0x0133, 0xFFFF, 0x0135, 0xFFFF,
+                                               0xFFFF, 0x012D, 0xFFFF, 0x012F, 0xFFFF, 0xFFFF, 0x0069, 0x0133 /* 0131 fix */, 0xFFFF, 0x0135, 0xFFFF,
                                                0x0137, 0xFFFF, 0xFFFF, 0x013A, 0xFFFF, 0x013C, 0xFFFF, 0x013E, 0xFFFF, 0x0140};
 static unsigned short unicode_fold_data6[]  = {0xFFFF, 0x0142, 0xFFFF, 0x0144, 0xFFFF, 0x0146, 0xFFFF, 0x0148, 0xFFFF, 0xFFFF, 0x014B,
                                                0xFFFF, 0x014D, 0xFFFF, 0x014F, 0xFFFF, 0x0151, 0xFFFF, 0x0153, 0xFFFF, 0x0155, 0xFFFF,
@@ -2999,7 +2999,7 @@ extern "C" u16 simpleUnicodeUnacc(u16 c, u16 **p, int *l)
 {
     if (c < 0x80) {
         if (l) {
-            *l = 1;
+            *l = 0;   // no unfolding needed: keep the original character
             *p = nullptr;
         }
         return c;
@@ -3009,10 +3009,17 @@ extern "C" u16 simpleUnicodeUnacc(u16 c, u16 **p, int *l)
         unsigned short length   = unicode_unacc_positions[index][position + 1] - unicode_unacc_positions[index][position];
         unsigned short *pointer = &(unicode_unacc_data_table[index][unicode_unacc_positions[index][position]]);
 
+        if (length == 1 && *pointer == 0xFFFF) {
+            if (l) {
+                *l = 0;   // identity entry: no unfolding
+                *p = nullptr;
+            }
+            return c;
+        }
         if (l) {
             *l = length;
             *p = pointer;
         }
-        return ((length == 1) && (*pointer == 0xFFFF)) ? c : *pointer;
+        return *pointer;
     }
 }

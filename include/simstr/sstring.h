@@ -1,5 +1,5 @@
 ﻿/*
-* ver. 2.2.2
+* ver. 2.2.3
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Классы для работы со строками
 * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -426,6 +426,9 @@ public:
     template<typename R = str_piece>
     constexpr R trimmed_prefix_iu(str_piece prefix, size_t max_count = 0) const {
         str_piece res = d();
+        if (prefix.is_empty()) { // empty prefix - do nothing, otherwise the loop never ends
+            return res;
+        }
         while(res.starts_with_iu(prefix)) {
             res = res.tail(prefix.length());
             if (--max_count == 0) {
@@ -449,6 +452,9 @@ public:
     template<typename R = str_piece>
     constexpr R trimmed_suffix_iu(str_piece suffix) const {
         str_piece res = d();
+        if (suffix.is_empty()) { // empty suffix - do nothing, otherwise the loop never ends
+            return res;
+        }
         while(res.ends_with_iu(suffix)) {
             res = res.slice(0, from_end(suffix.length()));
         }
@@ -1261,29 +1267,38 @@ public:
                 result = strings.front();
             } else {
                 size_t commonLen = 0;
+                size_t cnt = 0; // number of elements that will actually be written
                 for (const auto& t: strings) {
                     size_t len = t.length();
                     if (len > 0 || !skip_empty) {
-                        if (commonLen > 0) {
+                        if (cnt > 0) {
                             commonLen += delimiter.len;
                         }
                         commonLen += len;
+                        ++cnt;
                     }
                 }
-                commonLen += (tail && delimiter.len > 0 && (commonLen > 0 || (!skip_empty && strings.size() > 0))? delimiter.len : 0);
+                commonLen += (tail && delimiter.len > 0 && cnt > 0)? delimiter.len : 0;
                 if (commonLen) {
                     K* ptr = result.init(commonLen);
                     K* write = ptr;
+                    size_t i = 0;
                     for (const auto& t: strings) {
                         size_t copyLen = t.length();
-                        if (delimiter.len > 0 && write != ptr && (copyLen || !skip_empty)) {
+                        if (skip_empty && copyLen == 0) {
+                            continue;
+                        }
+                        if (delimiter.len > 0 && i > 0) {
                             ch_traits<K>::copy(write, delimiter.str, delimiter.len);
                             write += delimiter.len;
                         }
-                        ch_traits<K>::copy(write, t.symbols(), copyLen);
-                        write += copyLen;
+                        if (copyLen) {
+                            ch_traits<K>::copy(write, t.symbols(), copyLen);
+                            write += copyLen;
+                        }
+                        ++i;
                     }
-                    if (delimiter.len > 0 && tail && (write != ptr || (!skip_empty && strings.size() > 0))) {
+                    if (delimiter.len > 0 && tail && cnt > 0) {
                         ch_traits<K>::copy(write, delimiter.str, delimiter.len);
                         write += delimiter.len;
                     }
@@ -2423,6 +2438,7 @@ public:
         }
         writer& operator++() {
             if (writed < max_write) {
+                ++writed;
                 ++ptr;
                 if (ptr == end) {
                     size_t l = ptr - store->begin();
@@ -2506,13 +2522,13 @@ public:
                 writer{d(), ptr + from, ptr + capacity, max_write},
                 std::basic_string_view<K>{format.symbols(), format.length()},
                 std::make_format_args(args...));
-            d().set_size(result.ptr - _str());
+            d().set_size(from + result.writed);
         } else {
             auto result = std::vformat_to(
                 writer{d(), to_one_of_std_char(ptr + from), ptr + capacity, max_write},
                 std::basic_string_view<wchar_t>{to_one_of_std_char(format.symbols()), format.length()},
                 std::make_wformat_args(std::forward<T>(args)...));
-            d().set_size(result.ptr - _str());
+            d().set_size(from + result.writed);
         }
         return d();
     }
@@ -2976,7 +2992,7 @@ public:
         struct copy{uint64_t p[2];};
         constexpr size_t short_str = sizeof(copy) / sizeof(K);
         if constexpr (LocalCapacity >= short_str - 1) {
-            if (other.size_ < short_str) {
+            if (other.size_ < short_str && !other.is_alloced()) {
                 data_ = local_;
                 size_ = other.size_;
                 *(copy*)local_ = *(const copy*)other.local_;
@@ -3245,7 +3261,7 @@ public:
         if (newSize > capacity()) {
             newSize = calc_capacity(newSize);
             K* newData = alloc_place(newSize);
-            traits::copy(newData, data_, size_);
+            traits::copy(newData, data_, size_ + 1); // keep null-terminator
             dealloc();
             data_ = newData;
             capacity_ = newSize;
@@ -3890,7 +3906,7 @@ template<typename K, size_t N>
 class decl_empty_bases cestring :
     public str_algs<K, simple_str<K>, cestring<K, N>, true>,
     public str_storable<K, cestring<K, N>, no_alloc>,
-    public null_terminated<K, lstring<K, N>>
+    public null_terminated<K, cestring<K, N>>
     //, public from_utf_convertible<K, lstring<K, N, forShared, Allocator>>
 {
 public:
@@ -4275,12 +4291,18 @@ public:
     hashStrMap(my_type&& o) = default;
 
     my_type& operator=(const my_type& other) {
-        hash_t::operator=(other);
-        for (const auto& [k, v] : *this) {
-            InStore& stored = const_cast<InStore&>(k);
-            sstring<K> tmp = *(sstring<K>*)stored.node;
-            new (stored.node) sstring<K>(std::move(tmp));
-            stored.str.str = stored.to_str().symbols();
+        if (this != &other) {
+            // Destroy sstring keys placed in node buffers before the buckets raw-copy
+            // detaches them - otherwise the shared key blocks leak (refcount never drops).
+            for (auto& k: *this)
+                ((sstring<K>*)k.first.node)->~sstring();
+            hash_t::operator=(other);
+            for (const auto& [k, v] : *this) {
+                InStore& stored = const_cast<InStore&>(k);
+                sstring<K> tmp = *(sstring<K>*)stored.node;
+                new (stored.node) sstring<K>(std::move(tmp));
+                stored.str.str = stored.to_str().symbols();
+            }
         }
         return *this;
     };

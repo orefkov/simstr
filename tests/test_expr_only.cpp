@@ -1,16 +1,18 @@
 ﻿/*
- * ver. 2.2.2
+ * ver. 2.2.3
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
  * Test of simstr
  */
 
-#include "../include/simstr/strexpr.h"
+#include "../include/simstr/sstring.h"
+#include "../include/simstr/simple_unicode.h"
 #include <gtest/gtest.h>
 #include <format>
 #include <list>
 #include <array>
+#include <vector>
 
 using namespace std::literals;
 
@@ -524,6 +526,178 @@ TEST(SimStr, BeforeAfter) {
         auto [before, after, f] = "value text"_ss.before_and_after("="_boa);
         EXPECT_TRUE(before == "value text" && after == "" && f == str::npos);
     }
+}
+
+
+TEST(SimStrExpr, IntConvertPrefixNoDigits) {
+    {
+        auto [v, ec, len] = int_convert::to_integer<char, unsigned>("0x", 2);
+        EXPECT_EQ(ec, IntConvertResult::NotNumber);
+    }
+    {
+        char hx[2] = {'0', 'x'}; // non null-terminated source
+        auto [v, ec, len] = int_convert::to_integer<char, unsigned>(hx, 2);
+        EXPECT_EQ(ec, IntConvertResult::NotNumber);
+    }
+    {
+        char bn[2] = {'0', 'b'};
+        auto [v, ec, len] = int_convert::to_integer<char, int, unsigned(-1)>(bn, 2);
+        EXPECT_EQ(ec, IntConvertResult::NotNumber);
+    }
+    {
+        char only[1] = {'-'};
+        auto [v, ec, len] = int_convert::to_integer<char, int>(only, 1);
+        EXPECT_EQ(ec, IntConvertResult::NotNumber);
+    }
+}
+
+TEST(SimStrExpr, IntConvertMaxValues) {
+    {
+        auto [v, ec, len] = int_convert::to_integer<char, unsigned>("4294967295", 10);
+        EXPECT_EQ(ec, IntConvertResult::Success);
+        EXPECT_EQ(v, 4294967295u);
+    }
+    {
+        auto [v, ec, len] = int_convert::to_integer<char, unsigned>("4294967296", 10);
+        EXPECT_EQ(ec, IntConvertResult::Overflow);
+    }
+    {
+        auto [v, ec, len] = int_convert::to_integer<char, uint64_t>("18446744073709551615", 20);
+        EXPECT_EQ(ec, IntConvertResult::Success);
+        EXPECT_EQ(v, 18446744073709551615ull);
+    }
+    {
+        auto [v, ec, len] = int_convert::to_integer<char, int>("-2147483648", 11);
+        EXPECT_EQ(ec, IntConvertResult::Success);
+        EXPECT_EQ(v, -2147483647 - 1);
+    }
+}
+
+TEST(SimStr, VFormatNTruncate) {
+    lstringa<64> s;
+    s.vformat_n(3, "{}", "abcdefgh");
+    EXPECT_EQ(s, "abc");
+    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 3u);
+    s.vformat_n(0, "{}", "abcdefgh");
+    EXPECT_EQ(s.length(), 0u);
+    EXPECT_EQ(s, "");
+    s = "X";
+    s.append_vformatted_n(3, "{}", "abcdef");
+    EXPECT_EQ(s, "Xabc");
+    s.vformat_n(5, "{}={}+{}", 12, 34, 56);
+    EXPECT_EQ(s, "12=34");
+    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 5u);
+}
+
+TEST(SimStr, JoinEmptyElements) {
+    lstringa<100> buffer;
+    buffer = e_join(std::vector<ssa>{"", "a"}, "<>");
+    EXPECT_EQ(buffer, "<>a");
+    buffer = e_join(std::vector<ssa>{"", ""}, "<>");
+    EXPECT_EQ(buffer, "<>");
+    buffer = e_join(std::vector<ssa>{"a", ""}, "<>");
+    EXPECT_EQ(buffer, "a<>");
+    buffer = e_join(std::vector<ssa>{"", "a", ""}, "<>");
+    EXPECT_EQ(buffer, "<>a<>");
+    buffer = e_join<true>(std::vector<ssa>{"", "a"}, "<>");
+    EXPECT_EQ(buffer, "<>a<>");
+    buffer = e_join<false, true>(std::vector<ssa>{"", "a", ""}, "<>");
+    EXPECT_EQ(buffer, "a");
+}
+
+TEST(SimStr, TrimmedEmptyPattern) {
+    lstringa<32> t("xxx");
+    EXPECT_EQ(t.trimmed_prefix_iu(""_ss), "xxx");
+    EXPECT_EQ(t.trimmed_prefix_iu(""_ss, 5), "xxx");
+    EXPECT_EQ(t.trimmed_suffix_iu(""_ss), "xxx");
+}
+
+TEST(SimStr, LStrReserveKeepsTerminator) {
+    // MSVC 14.44-preview (19.44.35207) ICE C1001 on default lstringa with a 40-char literal; explicit local size works around it
+    lstringa<64> s("0123456789012345678901234567890123456789");
+    s.reserve(s.length() + 100);
+    EXPECT_EQ(s.length(), 40u);
+    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 40u);
+    EXPECT_EQ(s, "0123456789012345678901234567890123456789");
+}
+
+TEST(SimStr, CompareIUU32ExactBuffers) {
+    const char32_t b1[3] = {U'A', U'b', U'C'};
+    const char32_t b2[3] = {U'a', U'B', U'c'};
+    EXPECT_EQ(unicode_traits<char32_t>::compareiu(b1, 3, b2, 3), 0);
+    EXPECT_EQ(unicode_traits<char32_t>::compareiu(b1, 3, b2, 2), 1);
+    EXPECT_EQ(unicode_traits<char32_t>::compareiu(b2, 2, b1, 3), -1);
+}
+
+TEST(SimStr, FoldDotlessI) {
+    // The fold table maps U+0131 (dotless i) to ASCII i; case-insensitive UTF-8 compare/hash must agree.
+    // NB: simple_str::equal_iu short-circuits on differing code-unit lengths, so test through the traits.
+    EXPECT_EQ(simpleUnicodeFold(0x0131), 0x0069);
+    EXPECT_EQ(unicode_traits<char>::compareiu("\u0131", 2, "I", 1), 0);
+    EXPECT_EQ(unicode_traits<char>::compareiu("I", 1, "\u0131", 2), 0);
+    EXPECT_EQ(unicode_traits<char>::hashiu("\u0131", 2), unicode_traits<char>::hashiu("I", 1));
+}
+
+TEST(SimStr, HashStrMapClearSharedKeys) {
+    hashStrMap<char, int> m;
+    const std::string k1 = "a very long key over local buffer 1234567890";
+    const std::string k2 = "another very long key here 1234567890123";
+    m[ssa{k1}] = 1;
+    m[ssa{k2}] = 2;
+    EXPECT_EQ(m.size(), 2u);
+    m.clear();
+    EXPECT_EQ(m.size(), 0u);
+    m[ssa{k1}] = 3;
+    EXPECT_EQ(m[ssa{k1}], 3);
+}
+
+TEST(SimStr, CopyCtorAfterHeapShortened) {
+    // lstring copy ctor fast path must not read the union local_ field when the source
+    // keeps a heap buffer (is_alloced) while size_ is below the short-string threshold.
+    lstringa<16> s;
+    s.reserve(100);
+    s = "ab";
+    EXPECT_FALSE(s.is_local());
+    lstringa<16> c(s);
+    EXPECT_EQ(c, "ab");
+    EXPECT_EQ(std::char_traits<char>::length(c.c_str()), 2u);
+}
+
+TEST(SimStr, StaticJoinEmptyElements) {
+    auto j = [](std::initializer_list<ssa> list, bool tail = false, bool skipEmpty = false) {
+        std::vector<ssa> v(list);
+        return lstringa<100>::join(v, "/", tail, skipEmpty);
+    };
+    EXPECT_EQ(j({"", "a"}), "/a");
+    EXPECT_EQ(j({"", ""}), "/");
+    EXPECT_EQ(j({"a", ""}), "a/");
+    EXPECT_EQ(j({"", "a", ""}), "/a/");
+    EXPECT_EQ(j({"", "a"}, false, true), "a");
+    EXPECT_EQ(j({"", "a"}, true, true), "a/");
+}
+
+TEST(SimStr, HashStrMapCopyAssign) {
+    hashStrMap<char, int> m1;
+    const std::string k1 = "a very long key over local buffer 1234567890";
+    const std::string k2 = "another very long key here 1234567890123";
+    m1[ssa{k1}] = 1;
+    m1[ssa{k2}] = 2;
+    {
+        hashStrMap<char, int> m2;
+        m2[ssa{"temp key inside local? no: a very long temp key 1234567890"}] = 9;
+        m2 = m1; // copy-assign over a non-empty map with shared (heap) keys
+        EXPECT_EQ(m2.size(), 2u);
+        EXPECT_EQ(m2[ssa{k1}], 1);
+        EXPECT_EQ(m2[ssa{k2}], 2);
+        m2[ssa{k1}] = 5;
+    } // m2 destroyed here - m1 shared blocks must stay intact
+    EXPECT_EQ(m1[ssa{k1}], 1);
+    EXPECT_EQ(m1[ssa{k2}], 2);
+}
+
+TEST(SimStr, CStrCStr) {
+    cestring<char, 32> ce("hello");
+    EXPECT_STREQ(ce.c_str(), "hello");
 }
 
 } // namespace simstr::tests
