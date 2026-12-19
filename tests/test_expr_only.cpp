@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.3
+ * ver. 2.2.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -698,6 +698,26 @@ TEST(SimStr, HashStrMapCopyAssign) {
 TEST(SimStr, CStrCStr) {
     cestring<char, 32> ce("hello");
     EXPECT_STREQ(ce.c_str(), "hello");
+}
+
+/*!
+ * @ru @brief C-строка не должна попадать в ссылочные типы str_src,
+ *      в том числе через неявную конвертацию к std::basic_string_view.
+ * @en @brief A C-string must not get into str_src reference types,
+ *      including through implicit conversion to std::basic_string_view.
+ */
+TEST(SimStr, NoCStrToRef) {
+    static_assert(!std::is_constructible_v<ssa, const char*>, "str_src must not be constructible from const char*");
+    static_assert(!std::is_constructible_v<ssa, char*>, "str_src must not be constructible from char*");
+    static_assert(!std::is_constructible_v<ssw, const wchar_t*>, "str_src must not be constructible from const wchar_t*");
+    static_assert(!std::is_convertible_v<const char*, ssa>);
+    // Разрешённые способы остаются доступны / Allowed ways stay available:
+    static_assert(std::is_constructible_v<ssa, std::string_view>);
+    static_assert(std::is_constructible_v<ssw, std::wstring_view>);
+    static_assert(std::is_constructible_v<ssa, const char*, size_t>);
+    static_assert(std::is_constructible_v<ssa, const std::string&>);
+    // C-строку принимают только *_nt классы / Only *_nt classes accept C-strings:
+    static_assert(std::is_constructible_v<stra, const char*>);
 }
 
 } // namespace simstr::tests

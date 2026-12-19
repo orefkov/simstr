@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.3
+ * ver. 2.2.4
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -5557,6 +5557,26 @@ struct str_src : str_src_algs<K, str_src<K>, str_src<K>, false> {
      */
     template<typename T, size_t N = const_lit_for<K, T>::Count>
     constexpr str_src(T&& v) noexcept : str((const K*)v), len(N - 1) {}
+
+    /*!
+     * @ru @brief Запрет конструирования из C-строки.
+     * @param p - указатель на C-строку.
+     * @details Без этого запрета C-строка попадает в конструктор от
+     *      std::basic_string_view (у string_view конструктор от указателя неявный),
+     *      и `str_src t{cstr};` компилируется, неявно вызывая strlen в обход
+     *      замысла, что C-строки принимает только *_nt-класс.
+     *      Удалённый конструктор с точным соответствием типа перекрывает этот путь.
+     * @en @brief Prohibit construction from a C-string.
+     * @param p - pointer to a C-string.
+     * @details Without this prohibition a C-string gets into the
+     *      std::basic_string_view constructor (string_view has an implicit pointer
+     *      constructor), so `str_src t{cstr};` compiles, implicitly calling strlen
+     *      against the design that only *_nt classes accept C-strings.
+     *      The deleted exactly-matching pointer constructor blocks this path
+     *      (for a template, unlike a non-template overload, literals stay).
+     */
+    template<typename T> requires is_one_of_type<std::remove_cvref_t<T>, const K*, K*>::value
+    str_src(T&& p) = delete;
 
     /*!
      * @ru @brief Конструктор из указателя и длины.
