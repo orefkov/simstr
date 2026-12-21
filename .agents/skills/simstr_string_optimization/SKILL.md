@@ -19,7 +19,7 @@ Related documents:
 |------|------------|-------------|
 | `ssa` (`simple_str<u8s>`; the library alias for a slice result is `str_piece`) | **non-owning** view (pointer+length), like `string_view`; returned by `slice/prefix/tail/suffix/operator[]` | read-only parameters, intermediate slices, search arguments |
 | `stringa` (`sstring<u8s>`) | owning string (SSO/heap) | **long-lived storage**: global variables, class members, values returned from functions (including assigning the result into class members) |
-| `stra` (`simple_str_nt<u8s>`) | **view** on a **null-terminated** string (pointer+length) | immutable argument passed into the C-API (there — `.c_str()`); sources — string literals, owning strings, ctor from a C string |
+| `stra` (`simple_str_nt<u8s>`) | **view** on a **null-terminated** string (pointer+length) | immutable argument passed into the C-API (directly or via `.c_str()`); sources — string literals, owning strings, ctor from a C string |
 | `lstringa<N>` | owning string with an **internal buffer** of `N` | **one-shot actions** in a local scope: build and use immediately (a buffer for a message, parsing); several modifications before use; buffer ≈ maximum result size |
 
 Rules:
@@ -40,16 +40,14 @@ Rules:
   string can be passed into the C-API without copying into a temporary buffer. Sources: string literals
   (static storage), owning strings (which must outlive the view), the explicit constructor from a C string
   `stra{const char*}` (the only one that calls `strlen`). The view's lifetime is tied to its source.
-- Access to a C string (`const char*`) — **only the explicit `c_str()` method**. It exists for **null-terminated**
+- Access to a C string (`const char*`) — explicit `c_str()` method or implicit `operator const K*`. They exist for **null-terminated**
   types — `stringa`/`sstring`, `lstringa<N>`/`lstring` and `stra`/`simple_str_nt` (defined in the
-  `null_terminated` mixin, strexpr.h:3106; for owning types it is available through `str_storable` + `null_terminated`).
-  **There is no implicit conversion operator to `const K*` in the library** (removed in 2.2.0): wherever
-  `const char*` is needed (C-API functions, third-party headers, variadic calls), write `.c_str()` **explicitly**.
+  `null_terminated` mixin, strexpr.h:3106).
+  A null-terminated simstr object can be passed directly wherever `const K*` is required; `.c_str()` remains available for explicit access.
   The **plain view `ssa`/`simple_str`** has neither `c_str()` nor null-termination (it does not promise a trailing
   null) — use `stra` for the C-API.
-  ⚠️ Reason for explicitness: the implicit `operator const K*` conflicted with `operator std::basic_string`
-  (strexpr.h:3451) — the assignment `std::string s = stra;` became **ambiguous**. After the operator was removed,
-  such assignments/copies into `std::string` work normally.
+  ⚠️ The implicit `operator const K*` can conflict with `operator std::basic_string`
+  (strexpr.h:3451) — the assignment `std::string s = stra;` can be **ambiguous**. Use explicit conversion into `std::string`.
   For other target types state the conversion explicitly: `std::string` — `.to_string()` or `std::string{...}`;
   `std::string_view` — `.to_sv()` (strexpr.h:3421); `std::filesystem::path` — `std::filesystem::path{ s.to_sv() }`.
 - **`stringa` vs `lstringa<N>`** — choose by **lifetime**, not by the number of expressions:
@@ -466,7 +464,7 @@ build the corresponding test target in a configured environment.
 Mechanics of string literals (simstr, sstring.h):
 - **`"..."_ss`** — `consteval` → `simple_str_nt<u8s>` (that is, `stra`): a view on a literal with an already
   computed length. That is exactly why, with `_ss`, a literal becomes a string expression and concatenates
-  with numbers (see §6), and it can be passed into the C-API as a null-terminated string — via `.c_str()`.
+  with numbers (see §6), and it can be passed into the C-API as a null-terminated string — directly or via `.c_str()`.
 - **`"..."_h` / `_ia` / `_iu`** — `consteval HashKey` (case-sensitive / ASCII / Unicode
   case-insensitive): a string key with a **hash computed at compile time**.
 
@@ -519,7 +517,7 @@ Practice: when a C function requires `(char* buffer, size_t size)` — do not al
 manually, use a writer functor instead; the string object allocates/grows the buffer itself and
 repeats the call when there is not enough space. For a fixed maximum result size (known
 in advance) — `lstringa<max_string_length>`; when the size is unknown in advance — a dynamic `stringa` with
-a retry. To pass the result further into the C-API — `to_nts().c_str()` (see §1/§3).
+a retry. To pass the result further into the C-API — `to_nts()` directly (see §1/§3).
 
 ---
 

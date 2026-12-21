@@ -374,7 +374,7 @@ int main() {
         if (!fout.is_open()) {
             throw std::runtime_error{"Can not open file results.html for write results"};
         }
-        fout.write(pageText.c_str(), pageText.size());
+        fout.write(pageText, pageText.size());
     } catch (const std::exception& err) {
         std::cerr << "Catch exception: " << err.what() << "\nProgram exited\n";
         res = -1;

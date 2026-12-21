@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.4
+ * ver. 2.3.0
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * База для строковых конкатенаций через выражения времени компиляции
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -3130,6 +3130,15 @@ public:
 template<typename K, typename Impl>
 class null_terminated {
 public:
+    /*!
+     * @ru @brief Оператор преобразования в нуль-терминированную C-строку.
+     * @return const K* - указатель на начало строки.
+     * @en @brief Conversion operator to a null-terminated C string.
+     * @return const K* - pointer to the beginning of the string.
+     */
+    constexpr operator const K*() const noexcept {
+        return static_cast<const Impl*>(this)->symbols();
+    }
     /*!
      * @ru @brief Получить указатель на константный буфер символов строки
      * @return const K* - указатель на константный буфер символов строки

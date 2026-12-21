@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.4
+ * ver. 2.3.0
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -577,7 +577,7 @@ TEST(SimStr, VFormatNTruncate) {
     lstringa<64> s;
     s.vformat_n(3, "{}", "abcdefgh");
     EXPECT_EQ(s, "abc");
-    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 3u);
+    EXPECT_EQ(std::char_traits<char>::length(s), 3u);
     s.vformat_n(0, "{}", "abcdefgh");
     EXPECT_EQ(s.length(), 0u);
     EXPECT_EQ(s, "");
@@ -586,7 +586,7 @@ TEST(SimStr, VFormatNTruncate) {
     EXPECT_EQ(s, "Xabc");
     s.vformat_n(5, "{}={}+{}", 12, 34, 56);
     EXPECT_EQ(s, "12=34");
-    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 5u);
+    EXPECT_EQ(std::char_traits<char>::length(s), 5u);
 }
 
 TEST(SimStr, JoinEmptyElements) {
@@ -617,7 +617,7 @@ TEST(SimStr, LStrReserveKeepsTerminator) {
     lstringa<64> s("0123456789012345678901234567890123456789");
     s.reserve(s.length() + 100);
     EXPECT_EQ(s.length(), 40u);
-    EXPECT_EQ(std::char_traits<char>::length(s.c_str()), 40u);
+    EXPECT_EQ(std::char_traits<char>::length(s), 40u);
     EXPECT_EQ(s, "0123456789012345678901234567890123456789");
 }
 
@@ -660,7 +660,7 @@ TEST(SimStr, CopyCtorAfterHeapShortened) {
     EXPECT_FALSE(s.is_local());
     lstringa<16> c(s);
     EXPECT_EQ(c, "ab");
-    EXPECT_EQ(std::char_traits<char>::length(c.c_str()), 2u);
+    EXPECT_EQ(std::char_traits<char>::length(c), 2u);
 }
 
 TEST(SimStr, StaticJoinEmptyElements) {
@@ -697,7 +697,7 @@ TEST(SimStr, HashStrMapCopyAssign) {
 
 TEST(SimStr, CStrCStr) {
     cestring<char, 32> ce("hello");
-    EXPECT_STREQ(ce.c_str(), "hello");
+    EXPECT_STREQ(ce, "hello");
 }
 
 /*!

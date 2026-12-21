@@ -1,5 +1,5 @@
 ﻿/*
- * ver. 2.2.4
+ * ver. 2.3.0
  * (c) Проект "SimStr", Александр Орефков orefkov@gmail.com
  * Тесты simstr
  * (c) Project "SimStr", Aleksandr Orefkov orefkov@gmail.com
@@ -745,7 +745,7 @@ TEST(SimStr, CreateSstringCopy1) {
         EXPECT_TRUE(new_copy.isSharedString());
         EXPECT_EQ(copy1.sharedCount(), 2u);
         EXPECT_EQ(new_copy.sharedCount(), 2u);
-        EXPECT_EQ(copy1.c_str(), new_copy.c_str());
+        EXPECT_EQ(copy1.symbols(), new_copy.symbols());
     }
 }
 
@@ -1851,7 +1851,7 @@ TEST(SimStr, StrExpToStdString) {
     std::basic_string<u8s, std::char_traits<u8s>, std::pmr::polymorphic_allocator<u8s>> test = "count = "_ss + 10 + " times";
     EXPECT_EQ(test, "count = 10 times");
 
-    test = "aaa"_ss;
+    test = "aaa"_ss.to_sv();
     EXPECT_EQ(test, "aaa");
     EXPECT_EQ("aaa"_ss.to_sv(), "aaa");
 
